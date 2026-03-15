@@ -57,11 +57,13 @@ export default function App() {
     setConnected(false);
   };
 
-  // roomId 바뀌면(연결된 상태에서) 토픽 재구독
+  // roomId 바뀌면(연결된 상태에서) 이전 방 메시지 제거 후 새 방 토픽 재구독
   useEffect(() => {
     const client = clientRef.current;
     if (!client || !client.connected) return;
 
+    setMessages([]); // 이전 방 메시지 제거
+    setContent(""); // 입력창 초기화
     if (subRef.current) subRef.current.unsubscribe();
     subRef.current = client.subscribe(topic, (frame) => {
       const body = JSON.parse(frame.body);
@@ -80,7 +82,7 @@ export default function App() {
     const client = clientRef.current;
     if (!client || !client.connected) return;
     if (!content.trim()) return;
-    
+
     const msg = {
       roomId,
       sender,
