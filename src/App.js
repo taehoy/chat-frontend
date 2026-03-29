@@ -60,16 +60,25 @@ export default function App() {
   // roomId 바뀌면(연결된 상태에서) 이전 방 메시지 제거 후 새 방 토픽 재구독
   useEffect(() => {
     const client = clientRef.current;
-    if (!client || !client.connected) return;
 
+    // 1 방 바뀌면 화면 초기화
     setMessages([]); // 이전 방 메시지 제거
     setContent(""); // 입력창 초기화
+
+    // 2. 이전 메시지 이력 조회
+    loadHistory(roomId);
+
+    // 3. 연결 중이면 기존 구독 끝고 새 방 구독
+    if (!client || !client.connected) return;
+
     if (subRef.current) subRef.current.unsubscribe();
+
+    // 4. 새 방 구독
     subRef.current = client.subscribe(topic, (frame) => {
       const body = JSON.parse(frame.body);
       setMessages((prev) => [...prev, body]);
     });
-  }, [topic]);
+  }, [roomId, topic]);
 
   // 첫 로딩 시 자동 연결(원하면 주석)
   useEffect(() => {
@@ -77,6 +86,24 @@ export default function App() {
     return () => disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 방 입장 시 이력 조회 
+  const loadHistory = async (targetRoomId) => {
+    try {
+      const response = await fetch(
+        `http://localhost:8080/api/chat/rooms/${targetRoomId}/messages`,
+      );
+      if (!response.ok) {
+        throw new Error("채팅 이력 조회 실패");
+      }
+
+      const data = await response.json();
+      setMessages(data);
+    } catch (error) {
+      console.error(error);
+      setMessages([]);
+    }
+  };
 
   const sendMessage = () => {
     const client = clientRef.current;
@@ -102,10 +129,10 @@ export default function App() {
     // 한글 조합이면 Enter 전송 막기
     if (e.nativeEvent.isComposing || e.keyCode === 299) return;
 
-    if (e.key === "Enter") { 
+    if (e.key === "Enter") {
       e.preventDefault();
       sendMessage();
-    } 
+    }
   };
 
   return (
